@@ -16,7 +16,7 @@ import type {
   ShortlistWeights,
 } from './src/lib/types.ts';
 
-const PORT = 3000;
+const PORT = Number(process.env.PORT) || 3000;
 const MODEL_TEXT = 'gemini-4-hydrogen';
 
 let lastGeminiSuccess: string | null = null;
