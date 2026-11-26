@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🛡️ TRUSTMETER AI
+# 🛡️ TRUST THOMAS KULI AI ASSISTANT 
 
 **Know which reviews to trust — before you buy, book, or subscribe.**
 
