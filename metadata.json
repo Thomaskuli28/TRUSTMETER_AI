@@ -1,0 +1,6 @@
+{
+  "name": "TRUSTMETER AI",
+  "description": "Universal AI-powered review authenticity, evidence-based trust scoring, cross-platform verification, and intelligent shortlisting platform.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,282 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile isolated to the authenticated owner.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "Shortlist": {
+      "title": "Shortlist",
+      "description": "Named personal comparison and shortlist collection with saved items and personal notes.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Products", "Locations", "Digital Services", "Mixed"]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "items": {
+          "type": "array",
+          "description": "Bounded list (max 25) of shortlisted entity records."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "name", "category", "notes", "items", "createdAt", "updatedAt"]
+    },
+    "FollowedEntity": {
+      "title": "FollowedEntity",
+      "description": "Tracked product, location, or service monitored for trust-score and price changes.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "entityId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "entityName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "baselineTrustRating": {
+          "type": "number"
+        },
+        "baselinePublicRating": {
+          "type": "number"
+        },
+        "baselinePrice": {
+          "type": "number"
+        },
+        "currency": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "alertThresholdDrop": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "entityId",
+        "entityName",
+        "category",
+        "baselineTrustRating",
+        "baselinePublicRating",
+        "baselinePrice",
+        "currency",
+        "alertThresholdDrop",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MonitoringAlert": {
+      "title": "MonitoringAlert",
+      "description": "User notification generated when a followed entity changes in trust score, complaints, or price.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "entityId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "entityName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "alertType": {
+          "type": "string",
+          "enum": ["trust_drop", "negative_spike", "new_complaint", "rating_shift", "price_change", "confidence_change"]
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["high", "medium", "low"]
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "read": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "entityId", "entityName", "alertType", "severity", "message", "read", "createdAt"]
+    },
+    "SavedAnalysis": {
+      "title": "SavedAnalysis",
+      "description": "Persisted snapshot of an entity trust analysis in the user's decision history.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "entityId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "entityName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "sourceType": {
+          "type": "string",
+          "enum": ["live_web", "google_places", "csv_upload", "manual_input", "url_analysis", "benchmark"]
+        },
+        "publicRating": {
+          "type": "number"
+        },
+        "trustAdjustedRating": {
+          "type": "number"
+        },
+        "confidenceLevel": {
+          "type": "string",
+          "enum": ["High", "Medium", "Low", "Insufficient"]
+        },
+        "totalReviews": {
+          "type": "number"
+        },
+        "priceAmount": {
+          "type": "number"
+        },
+        "currency": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "entityId",
+        "entityName",
+        "category",
+        "sourceType",
+        "publicRating",
+        "trustAdjustedRating",
+        "confidenceLevel",
+        "totalReviews",
+        "priceAmount",
+        "currency",
+        "summary",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private owner-only user profile document storing account metadata."
+    },
+    "/users/{userId}/shortlists/{shortlistId}": {
+      "schema": { "$ref": "#/entities/Shortlist" },
+      "description": "User's named saved shortlists with personal notes and bounded items array."
+    },
+    "/users/{userId}/followedEntities/{followId}": {
+      "schema": { "$ref": "#/entities/FollowedEntity" },
+      "description": "Entities followed by the user for trust-score and price alerts."
+    },
+    "/users/{userId}/alerts/{alertId}": {
+      "schema": { "$ref": "#/entities/MonitoringAlert" },
+      "description": "In-app monitoring alerts scoped strictly to the owning user."
+    },
+    "/users/{userId}/analyses/{analysisId}": {
+      "schema": { "$ref": "#/entities/SavedAnalysis" },
+      "description": "Personal decision history of previously analyzed entities."
+    }
+  }
+}

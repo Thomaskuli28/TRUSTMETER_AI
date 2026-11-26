@@ -1,0 +1,244 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function parentUserExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    // --- Validation Blueprints (Aligned verbatim with firebase-blueprint.json) ---
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 && data.uid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidShortlist(data) {
+      return data.keys().hasAll(['ownerId', 'name', 'category', 'notes', 'items', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'category', 'notes', 'items', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.ownerId == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 40
+        && data.category in ['Products', 'Locations', 'Digital Services', 'Mixed']
+        && data.notes is string && data.notes.size() <= 2000
+        && data.items is list && data.items.size() <= 25
+        && (data.items.size() == 0 || data.items[0] is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFollowedEntity(data) {
+      return data.keys().hasAll([
+          'ownerId', 'entityId', 'entityName', 'category',
+          'baselineTrustRating', 'baselinePublicRating', 'baselinePrice',
+          'currency', 'alertThresholdDrop', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'entityId', 'entityName', 'category',
+          'baselineTrustRating', 'baselinePublicRating', 'baselinePrice',
+          'currency', 'alertThresholdDrop', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.ownerId == request.auth.uid
+        && data.entityId is string && data.entityId.size() >= 1 && data.entityId.size() <= 128 && data.entityId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.entityName is string && data.entityName.size() >= 1 && data.entityName.size() <= 160
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
+        && data.baselineTrustRating is number && data.baselineTrustRating >= 0 && data.baselineTrustRating <= 5
+        && data.baselinePublicRating is number && data.baselinePublicRating >= 0 && data.baselinePublicRating <= 5
+        && data.baselinePrice is number && data.baselinePrice >= 0
+        && data.currency is string && data.currency.size() >= 1 && data.currency.size() <= 10
+        && data.alertThresholdDrop is number && data.alertThresholdDrop >= 0.05 && data.alertThresholdDrop <= 3
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMonitoringAlert(data) {
+      return data.keys().hasAll(['ownerId', 'entityId', 'entityName', 'alertType', 'severity', 'message', 'read', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'entityId', 'entityName', 'alertType', 'severity', 'message', 'read', 'createdAt'])
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.ownerId == request.auth.uid
+        && data.entityId is string && data.entityId.size() >= 1 && data.entityId.size() <= 128 && data.entityId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.entityName is string && data.entityName.size() >= 1 && data.entityName.size() <= 160
+        && data.alertType is string && data.alertType.size() >= 1 && data.alertType.size() <= 40
+        && data.alertType in ['trust_drop', 'negative_spike', 'new_complaint', 'rating_shift', 'price_change', 'confidence_change']
+        && data.severity is string && data.severity.size() >= 1 && data.severity.size() <= 20
+        && data.severity in ['high', 'medium', 'low']
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 500
+        && data.read is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSavedAnalysis(data) {
+      return data.keys().hasAll([
+          'ownerId', 'entityId', 'entityName', 'category', 'sourceType',
+          'publicRating', 'trustAdjustedRating', 'confidenceLevel',
+          'totalReviews', 'priceAmount', 'currency', 'summary', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'entityId', 'entityName', 'category', 'sourceType',
+          'publicRating', 'trustAdjustedRating', 'confidenceLevel',
+          'totalReviews', 'priceAmount', 'currency', 'summary', 'createdAt'
+        ])
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.ownerId == request.auth.uid
+        && data.entityId is string && data.entityId.size() >= 1 && data.entityId.size() <= 128 && data.entityId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.entityName is string && data.entityName.size() >= 1 && data.entityName.size() <= 160
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
+        && data.sourceType is string && data.sourceType.size() >= 1 && data.sourceType.size() <= 40
+        && data.sourceType in ['live_web', 'google_places', 'csv_upload', 'manual_input', 'url_analysis', 'benchmark']
+        && data.publicRating is number && data.publicRating >= 0 && data.publicRating <= 5
+        && data.trustAdjustedRating is number && data.trustAdjustedRating >= 0 && data.trustAdjustedRating <= 5
+        && data.confidenceLevel is string && data.confidenceLevel.size() >= 1 && data.confidenceLevel.size() <= 30
+        && data.confidenceLevel in ['High', 'Medium', 'Low', 'Insufficient']
+        && data.totalReviews is number && data.totalReviews >= 0
+        && data.priceAmount is number && data.priceAmount >= 0
+        && data.currency is string && data.currency.size() >= 1 && data.currency.size() <= 10
+        && data.summary is string && data.summary.size() <= 1000
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'updatedAt'])
+        );
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /shortlists/{shortlistId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(shortlistId) && parentUserExists(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(shortlistId)
+          && isValidShortlist(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(shortlistId)
+          && isValidShortlist(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'notes', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['items', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'notes', 'items', 'updatedAt'])
+          )
+          && parentUserExists(userId);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(shortlistId) && parentUserExists(userId);
+      }
+
+      match /followedEntities/{followId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(followId) && parentUserExists(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(followId)
+          && isValidFollowedEntity(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(followId)
+          && isValidFollowedEntity(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().entityId == existing().entityId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['alertThresholdDrop', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['baselineTrustRating', 'baselinePublicRating', 'baselinePrice', 'updatedAt'])
+          )
+          && parentUserExists(userId);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(followId) && parentUserExists(userId);
+      }
+
+      match /alerts/{alertId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(alertId) && parentUserExists(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(alertId)
+          && isValidMonitoringAlert(incoming())
+          && incoming().createdAt == request.time
+          && parentUserExists(userId);
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(alertId)
+          && isValidMonitoringAlert(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().entityId == existing().entityId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['read'])
+          && parentUserExists(userId);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(alertId) && parentUserExists(userId);
+      }
+
+      match /analyses/{analysisId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(analysisId) && parentUserExists(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(analysisId)
+          && isValidSavedAnalysis(incoming())
+          && incoming().createdAt == request.time
+          && parentUserExists(userId);
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(analysisId) && parentUserExists(userId);
+      }
+    }
+  }
+}
